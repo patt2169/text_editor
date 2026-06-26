@@ -3,15 +3,14 @@
 #include <stdlib.h>
 #include <string.h>
 
-int appendCharBuf(char_buffer *buf_struct, char *s) {
-    int length = sizeof(s);
-    char *retval = realloc(buf_struct->data, buf_struct->length + length);
+int appendCharBuf(char_buffer *buf_struct, char *s, int len) {
+    char *retval = realloc(buf_struct->data, buf_struct->length + len);
 
     if (retval == NULL) {
         return -1;
     }
-    memcpy(&retval[buf_struct->length], s, length);
-    buf_struct->length += length;
+    memcpy(&retval[buf_struct->length], s, len);
+    buf_struct->length += len;
     buf_struct->data = retval;
     return 0;
 }

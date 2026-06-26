@@ -4,6 +4,6 @@ typedef struct CHAR_BUFFER {
     int length;
 }char_buffer;
 
-int appendCharBuf(char_buffer *buf_struct, char *s);
+int appendCharBuf(char_buffer *buf_struct, char *s, int len);
 
 void freeBuf(char_buffer *buf_struct);
