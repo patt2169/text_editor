@@ -1,2 +1,2 @@
-editor: src/main.c src/terminal.c src/char_buffer.c
-	$(CC) src/main.c src/terminal.c src/char_buffer.c -o editor -Iinclude -Wall -Wextra -pedantic -std=c11
+editor: src/main.c src/terminal.c src/char_buffer.c src/input.c src/output.c src/rope.c
+	$(CC) src/main.c src/terminal.c src/char_buffer.c src/input.c src/output.c src/rope.c -o editor -Iinclude -Wall -Wextra -pedantic -std=c11

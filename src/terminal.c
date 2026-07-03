@@ -46,18 +46,32 @@ int getWindowSize(int *rows, int *cols) {
     }
 }
 
-void initEditor(editor_struct *E) {
+void initTerminalVars(editor_struct *E) {
     E->pos_x = 0;
     E->pos_y = 0;
     
     if (getWindowSize(&E->screen_rows, &E->screen_cols) == -1) die("getWindowSize");
 }
 
-char editorReadKey() {
+int editorReadKey() {
     int nread; 
     char c;
     while ((nread = read(STDIN_FILENO, &c, 1)) != 1) {
         if (nread == -1) die("read");
+    }
+    if (c == '\x1b') {
+        char seq[3];
+        if (read(STDIN_FILENO, &seq[0], 1) != 1) return '\x1b';
+        if (read(STDIN_FILENO, &seq[1], 1) != 1) return '\x1b';
+        if (seq[0] == '[') {
+        switch (seq[1]) {
+            case 'A': return ARROW_UP;
+            case 'B': return ARROW_DOWN;
+            case 'C': return ARROW_RIGHT;
+            case 'D': return ARROW_LEFT;
+        }
+        }
+        return '\x1b';
     }
     return c;
 }

@@ -1,10 +1,16 @@
+#ifndef TERMINAL_H
+#define TERMINAL_H
+
 #include <stdlib.h>
+#include "editor.h"
 
 void die(const char *s);
 
 void disableRawMode();
 void enableRawMode();
-void initEditor(editor_struct *E);
+void initTerminalVars(editor_struct *E);
 int getWindowSize(int *rows, int *cols);
 
-char editorReadKey();
+int editorReadKey();
+
+#endif

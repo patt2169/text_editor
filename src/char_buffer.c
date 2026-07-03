@@ -3,16 +3,37 @@
 #include <stdlib.h>
 #include <string.h>
 
-int appendCharBuf(char_buffer *buf_struct, char *s, int len) {
-    char *retval = realloc(buf_struct->data, buf_struct->length + len);
+#include <assert.h>
 
-    if (retval == NULL) {
-        return -1;
+int appendCharBuf(char_buffer *buf_struct, char *s, int len) {
+    int new_length = buf_struct->length + len;
+    char *retval = buf_struct->data;
+    if (new_length >= buf_struct->capacity) {
+        retval = realloc(buf_struct->data, new_length);
+        if (retval == NULL) {
+            return -1;
+        }
+        buf_struct->capacity = new_length;
     }
+
     memcpy(&retval[buf_struct->length], s, len);
-    buf_struct->length += len;
+    buf_struct->length = new_length;
     buf_struct->data = retval;
-    return 0;
+    return new_length;
+}
+
+int insertCharBuf(char_buffer *buf_struct, int index, char *s, int len) {
+    int new_length = buf_struct->length + len;
+    assert(index >= 0 && index <= buf_struct->length);
+    assert(new_length <= buf_struct->capacity);
+
+    if (len > 0) {
+        memmove(&buf_struct->data[index + len], &buf_struct->data[index], buf_struct->length - index);
+        memcpy(&buf_struct->data[index], s, len);
+    }
+
+    buf_struct->length = new_length;
+    return new_length;
 }
 
 void freeBuf(char_buffer *buf_struct) {
