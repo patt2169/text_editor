@@ -179,8 +179,7 @@ int rope_insert_char(rope *node, char c, int index) {
     node->data.internal.left_newlines = rope_newlines(node->data.internal.left);
     return 1;
 }
-static int rope_scan_from_index(rope *node, int abs_index, int local_index,
-                                int *num_chars_checked, int limit) {
+static int rope_scan_from_index(rope *node, int abs_index, int local_index, int *num_chars_checked, int limit) {
     if (!node || !num_chars_checked || limit < 0) {
         return -1;
     }
@@ -213,15 +212,13 @@ static int rope_scan_from_index(rope *node, int abs_index, int local_index,
             return found;
         }
 
-        return rope_scan_from_index(node->data.internal.right, abs_index + left_weight, 0,
-                                    num_chars_checked, limit);
+        return rope_scan_from_index(node->data.internal.right, abs_index + left_weight, 0, num_chars_checked, limit);
     }
 
-    return rope_scan_from_index(node->data.internal.right, abs_index + left_weight,
-                                local_index - left_weight, num_chars_checked, limit);
+    return rope_scan_from_index(node->data.internal.right, abs_index + left_weight, local_index - left_weight, num_chars_checked, limit);
 }
 
-// Returns index of next newline character or print_index - screen_cols
+// Returns index of next newline character or print_index + screen_cols
 int rope_next_newline(editor_struct *E) {
     debug_print("next_newline called, print_index = %i\n", E->print_index);
     if (!E) {
