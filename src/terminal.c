@@ -47,8 +47,8 @@ int getWindowSize(int *rows, int *cols) {
 }
 
 void initTerminalVars(editor_struct *E) {
-    E->pos_x = 0;
-    E->pos_y = 0;
+    E->cursur_x = 1;
+    E->cursur_y = 0;
     
     if (getWindowSize(&E->screen_rows, &E->screen_cols) == -1) die("getWindowSize");
 }

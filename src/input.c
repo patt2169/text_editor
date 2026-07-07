@@ -1,6 +1,9 @@
 #include "editor.h"
 #include "input.h"
 #include "terminal.h"
+#include "rope.h"
+
+#include "debug.h"
 
 #include <unistd.h>
 
@@ -20,6 +23,21 @@ void editorProcessKeypress(editor_struct *E) {
         case ARROW_RIGHT:
             processArrowKeys(E, c);
             break;
+        case CTRL_KEY('r'):
+            E->root = rope_rebalance(E->root);
+            break;
+        case CTRL_KEY('s'):
+            E->print_index = rope_next_newline(E);
+            debug_print("print index is now %i\n", E->print_index);
+            break;
+        case '\r':
+            processInput(E, '\n');
+            E->cursur_x = 1;
+            E->cursur_y++;
+            break;
+        case BACKSPACE:
+            // TODO
+            break;
         default:
             processInput(E, c);
             break;
@@ -28,25 +46,28 @@ void editorProcessKeypress(editor_struct *E) {
 
 void processInput(editor_struct *E, int c) {
     //TODO implement inputting chars
+    debug_print_rope(E->root, 0);
+    rope_insert_char_line(E->root, c, E->cursur_y, E->cursur_x - 1);
+    E->cursur_x++;
 }
 
 void processArrowKeys(editor_struct *E, int c) {
     switch (c) {
         case ARROW_LEFT:
-            if (E->pos_x - 1 >= 0) {
-                E->pos_x--;
+            if (E->cursur_x - 1 >= 1) {
+                E->cursur_x--;
             }
             break;
         case ARROW_UP:
-            if (E->pos_y - 1 >= 0) {
-                E->pos_y--;
+            if (E->cursur_y - 1 >= 0) {
+                E->cursur_y--;
             }
             break;
         case ARROW_DOWN:
-            E->pos_y++;
+            E->cursur_y++;
             break;
         case ARROW_RIGHT:
-            E->pos_x++;
+            E->cursur_x++;
             break;
     }
 }

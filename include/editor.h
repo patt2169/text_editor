@@ -6,6 +6,7 @@
 #define CTRL_KEY(c) ((c) & 0x1f) // Defines all ctrl+(char) ASCII values
 
 enum EDITOR_KEYS {
+    BACKSPACE = 127,
     ARROW_LEFT = 1000,
     ARROW_RIGHT,
     ARROW_UP,
@@ -14,7 +15,8 @@ enum EDITOR_KEYS {
 
 typedef struct EDITOR_STRUCT {
     int screen_cols, screen_rows;
-    int pos_x, pos_y;
+    int cursur_x, cursur_y;
+    int print_index;
     rope *root;
 }editor_struct;
 

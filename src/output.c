@@ -10,12 +10,12 @@
 
 /*** output ***/
 void editorDrawRows(editor_struct *E, char_buffer *buf) {
-    int cur_index = 0;
+    int cur_index = E->print_index;
     int cur_x = 0;
     int cur_y = 0;
     
     appendCharBuf(buf, "~", 1);
-    rope_make_printable_string(E, E->root, buf, &cur_index, &cur_x, &cur_y);
+    rope_make_printable_string(E, E->root, buf, cur_index, &cur_x, &cur_y);
     
     for (int i = cur_y; i < E->screen_rows - 1; i++) {
         appendCharBuf(buf, "\x1b[K\r\n~", 6);
@@ -36,7 +36,7 @@ void editorRefreshScreen(editor_struct *E) {
     editorDrawRows(E, &buf);
 
     char str[32];
-    snprintf(str, sizeof(str), "\x1b[%d;%dH", E->pos_y + 1, E->pos_x + 1); // +1 to convert to 1-indexed
+    snprintf(str, sizeof(str), "\x1b[%d;%dH", E->cursur_y + 1, E->cursur_x + 1); // +1 to convert to 1-indexed
     appendCharBuf(&buf, str, strlen(str)); // move cursor
 
     appendCharBuf(&buf, "\x1b[?25h", 6); // make cursor visible again

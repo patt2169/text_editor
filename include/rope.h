@@ -30,9 +30,17 @@ rope *rope_new_internal(rope *left, rope *right);
 void rope_free(rope *r);
 // recursively saves string starting at index of length into retval, returns current saved length
 int rope_get_string_segment(rope *node, char_buffer *retval, int index, int length);
-char_buffer *rope_make_printable_string(editor_struct *E, rope *node, char_buffer *retval, int *cur_index, int *cur_X, int *cur_Y);
+char_buffer *rope_make_printable_string(editor_struct *E, rope *node, char_buffer *retval, int cur_index, int *cur_X, int *cur_Y);
 
-rope **rope_collect_leaves(rope *node, rope **retval);
+int rope_next_newline(editor_struct *E);
+
+
+rope *rope_rebalance(rope *root);
+
+rope **rope_collect_leaves(rope *node, int *capacity);
 rope *rope_merge_leaves(rope **leaves, int start, int end);
+
+int rope_insert_char(rope *node, char c, int index);
+int rope_insert_char_line(rope *node, char c, int line, int col);
 
 #endif
