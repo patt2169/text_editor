@@ -5,7 +5,7 @@
 
 #include <assert.h>
 
-int appendCharBuf(char_buffer *buf_struct, char *s, int len) {
+int append_char_buf(char_buffer *buf_struct, char *s, int len) {
     int new_length = buf_struct->length + len;
     char *retval = buf_struct->data;
     if (new_length >= buf_struct->capacity) {
@@ -22,7 +22,7 @@ int appendCharBuf(char_buffer *buf_struct, char *s, int len) {
     return new_length;
 }
 
-int insertCharBuf(char_buffer *buf_struct, int index, char *s, int len) {
+int insert_char_buf(char_buffer *buf_struct, int index, char *s, int len) {
     int new_length = buf_struct->length + len;
     assert(index >= 0 && index <= buf_struct->length);
     assert(new_length <= buf_struct->capacity);
@@ -36,6 +36,6 @@ int insertCharBuf(char_buffer *buf_struct, int index, char *s, int len) {
     return new_length;
 }
 
-void freeBuf(char_buffer *buf_struct) {
+void free_buf(char_buffer *buf_struct) {
     free (buf_struct->data);
 }

@@ -7,7 +7,7 @@
 #include "output.h"
 #include "debug.h"
 
-void initTextStruct(editor_struct *E, char *data, int len) {
+void init_text_struct(editor_struct *E, char *data, int len) {
     rope** leaves = (rope**)malloc(sizeof(rope*) * 3);
 
     for (int i = 0; i < 3; i++) {
@@ -44,13 +44,13 @@ int main() {
     init_logging();
 
     editor_struct *E = (editor_struct*)malloc(sizeof(editor_struct));
-    enableRawMode();
-    initTerminalVars(E);
-    initTextStruct(E, "TESTING1 ----- newline\nTESTING2 ----- this is a word, newline\n", sizeof("TESTING1 ----- newline\nTESTING2 ----- this is a word, newline\n"));
+    enable_raw_mode();
+    init_terminal_vars(E);
+    init_text_struct(E, "TESTING1 ----- newline\nTESTING2 ----- this is a word, newline\n", sizeof("TESTING1 ----- newline\nTESTING2 ----- this is a word, newline\n") -1); // -1 to get rid of null terminator
 
     while(1) {
-        editorRefreshScreen(E);
-        editorProcessKeypress(E);
+        editor_refresh_screen(E);
+        editor_process_keypress(E);
     }
     return 0;
 }

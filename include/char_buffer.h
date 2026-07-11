@@ -8,9 +8,9 @@ typedef struct CHAR_BUFFER {
     int capacity;
 }char_buffer;
 
-int appendCharBuf(char_buffer *buf_struct, char *s, int len);
-int insertCharBuf(char_buffer *buf_struct, int index, char *s, int len);
+int append_char_buf(char_buffer *buf_struct, char *s, int len);
+int insert_char_buf(char_buffer *buf_struct, int index, char *s, int len);
 
-void freeBuf(char_buffer *buf_struct);
+void free_buf(char_buffer *buf_struct);
 
 #endif

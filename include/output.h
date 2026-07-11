@@ -5,8 +5,8 @@
 #include "editor.h"
 #include "char_buffer.h"
 
-void editorDrawRows(editor_struct *E, char_buffer *buf);
-void editorRefreshScreen(editor_struct *E);
-int makeLine(editor_struct *E, char_buffer *buf, char *s);
+void editor_draw_rows(editor_struct *E, char_buffer *buf);
+void editor_refresh_screen(editor_struct *E);
+int make_line(editor_struct *E, char_buffer *buf, char *s);
 
 #endif

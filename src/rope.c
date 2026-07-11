@@ -3,6 +3,7 @@
 #include "rope.h"
 #include "editor.h"
 #include "debug.h"
+#include "terminal.h"
 
 static int rope_length(const rope *r) {
     if (!r) {
@@ -12,15 +13,6 @@ static int rope_length(const rope *r) {
         return r->data.leaf.buf.length;
     }
     return r->data.internal.left_weight + rope_length(r->data.internal.right);
-}
-static int rope_newlines(const rope *r) {
-    if (!r) {
-        return 0;
-    }
-    if (r->kind == ROPE_KIND_LEAF) {
-        return r->data.leaf.buf.newlines;
-    }
-    return r->data.internal.left_newlines + rope_newlines(r->data.internal.right);
 }
 
 rope *rope_new_leaf(char_buffer buf) {
@@ -46,7 +38,6 @@ rope *rope_new_internal(rope *left, rope *right) {
     r->data.internal.left = left;
     r->data.internal.right = right;
     r->data.internal.left_weight = rope_length(left);
-    r->data.internal.left_newlines = rope_newlines(left);
     return r;
 }
 
@@ -58,7 +49,7 @@ void rope_free(rope *r) {
         rope_free(r->data.internal.left);
         rope_free(r->data.internal.right);
     } else {
-        freeBuf(&r->data.leaf.buf);
+        free_buf(&r->data.leaf.buf);
     }
     free(r);
 }
@@ -71,11 +62,13 @@ char_buffer rope_copy_slice(const char_buffer *buf, int start, int end) {
 
     int len = end - start;
     if (len <= 0) {
+        die("Invalid slice length in rope_copy_slice");
         return out;
     }
 
     out.data = malloc(buf->capacity * sizeof(char));
     if (!out.data) {
+        die("Failed to allocate memory for char_buffer slice");
         return out;
     }
 
@@ -93,41 +86,10 @@ char_buffer rope_copy_slice(const char_buffer *buf, int start, int end) {
     return out;
 }
 
-int rope_insert_char_line(rope *node, char c, int line, int col) {
-    if (!node || line < 0 || col < 0) {
-        return -1;
-    }
-
-    if (node->kind == ROPE_KIND_LEAF) {
-        int current_line = 0;
-        for (int index = 0; index < node->data.leaf.buf.length; index++) {
-            if (current_line == line) {
-                debug_print("calling insert_char in line, index=%i, col=%i\n", index, col);
-                return rope_insert_char(node, c, index + col);
-            }
-
-            if (node->data.leaf.buf.data[index] == '\n') {
-                current_line++;
-            }
-        }
-
-        return node->data.leaf.buf.length;
-    }
-
-    int left_newlines = node->data.internal.left_newlines;
-    if (line < left_newlines) {
-        return rope_insert_char_line(node->data.internal.left, c, line, col);
-    }
-    else if (line == left_newlines) {
-        if (node->data.internal.left->kind == ROPE_KIND_LEAF) {
-        }
-    }
-    return rope_insert_char_line(node->data.internal.right, c, line - left_newlines, col);
-}
-
 // Insert char at index
 int rope_insert_char(rope *node, char c, int index) {
     if (!node || index < 0) {
+        die("Invalid parameters to rope_insert_char");
         return 0;
     }
 
@@ -144,7 +106,6 @@ int rope_insert_char(rope *node, char c, int index) {
         }
 
         node->data.internal.left_weight = rope_length(node->data.internal.left);
-        node->data.internal.left_newlines = rope_newlines(node->data.internal.left);
         return 1;
     }
 
@@ -176,24 +137,38 @@ int rope_insert_char(rope *node, char c, int index) {
     }
 
     node->data.internal.left_weight = rope_length(node->data.internal.left);
-    node->data.internal.left_newlines = rope_newlines(node->data.internal.left);
     return 1;
 }
-static int rope_scan_from_index(rope *node, int abs_index, int local_index, int *num_chars_checked, int limit) {
+
+/**
+ * Recursively scans through a rope structure to find the next/previous newline character.
+ * 
+ * Parameters:
+ *   node              - Current rope node being examined
+ *   abs_index         - Absolute position in the entire rope of the start of this node
+ *   local_index       - Relative position within the current node to begin scanning from
+ *   num_chars_checked - Pointer to counter tracking total characters examined
+ *   limit             - Maximum number of characters to scan before giving up
+ *   direction         - 1 for forward (down), -1 for backward (up)
+ */
+static int rope_scan_from_index(rope *node, int abs_index, int local_index, int *num_chars_checked, int limit, int direction) {
     if (!node || !num_chars_checked || limit < 0) {
         return -1;
     }
 
+    // --- LEAF NODE ---
     if (node->kind == ROPE_KIND_LEAF) {
         char_buffer *buf = &node->data.leaf.buf;
+        
         if (local_index < 0 || local_index >= buf->length) {
             return -1;
         }
 
-        for (int i = local_index; i < buf->length; i++) {
+        // Handles both directions by adding direction
+        for (int i = local_index; i >= 0 && i < buf->length; i += direction) {
             (*num_chars_checked)++;
             if (*num_chars_checked > limit) {
-                return -2;
+                return -2; // Limit exceeded
             }
 
             if (buf->data[i] == '\n') {
@@ -204,38 +179,73 @@ static int rope_scan_from_index(rope *node, int abs_index, int local_index, int 
         return -1;
     }
 
+    // --- INTERNAL NODE ---
     int left_weight = node->data.internal.left_weight;
-    if (local_index < left_weight) {
-        int found = rope_scan_from_index(node->data.internal.left, abs_index, local_index,
-                                         num_chars_checked, limit);
-        if (found != -1) {
-            return found;
+
+    if (direction > 0) {
+        // FORWARD: Check Left subtree first, then Right subtree
+        if (local_index < left_weight) {
+            int found = rope_scan_from_index(node->data.internal.left, abs_index, local_index, 
+                                             num_chars_checked, limit, direction);
+            if (found != -1) return found;
+            
+            // Not in left, roll over to the START (index 0) of the right subtree
+            return rope_scan_from_index(node->data.internal.right, abs_index + left_weight, 0, 
+                                        num_chars_checked, limit, direction);
         }
-
-        return rope_scan_from_index(node->data.internal.right, abs_index + left_weight, 0, num_chars_checked, limit);
+        
+        // Start point is in the right subtree
+        return rope_scan_from_index(node->data.internal.right, abs_index + left_weight, 
+                                    local_index - left_weight, num_chars_checked, limit, direction);
+                                    
+    } else {
+        // BACKWARD: Check Right subtree first, then Left subtree
+        if (local_index >= left_weight) {
+            int found = rope_scan_from_index(node->data.internal.right, abs_index + left_weight, 
+                                             local_index - left_weight, num_chars_checked, limit, direction);
+            if (found != -1) return found;
+            
+            // Not in right, roll over to the END (index left_weight - 1) of the left subtree
+            return rope_scan_from_index(node->data.internal.left, abs_index, left_weight - 1, 
+                                        num_chars_checked, limit, direction);
+        }
+        
+        // Start point is in the left subtree
+        return rope_scan_from_index(node->data.internal.left, abs_index, local_index, 
+                                    num_chars_checked, limit, direction);
     }
-
-    return rope_scan_from_index(node->data.internal.right, abs_index + left_weight, local_index - left_weight, num_chars_checked, limit);
 }
 
-// Returns index of next newline character or print_index + screen_cols
-int rope_next_newline(editor_struct *E) {
-    debug_print("next_newline called, print_index = %i\n", E->print_index);
-    if (!E) {
-        return -1;
-    }
+// Returns index of next newline character or starting_index + screen_cols
+int rope_next_newline(editor_struct *E, int starting_index) {
+    if (!E || starting_index < 0) return -1;
 
     int num_chars_checked = 0;
-    if (E->print_index < 0) {
-        return -1;
-    }
-
-    int result = rope_scan_from_index(E->root, 0, E->print_index, &num_chars_checked, E->screen_cols);
+    int result = rope_scan_from_index(E->root, 0, starting_index, &num_chars_checked, E->screen_cols, 1);
+    
     if (result >= 0) {
         return result + 1; // +1 to skip the newline char itself
     }
+    return starting_index + E->screen_cols;
+}
 
-    return E->print_index + E->screen_cols;
+// Returns index of previous newline character or starting_index - screen_cols
+int rope_prev_newline(editor_struct *E, int starting_index) {
+    if (!E || starting_index <= 0) return 0; // Don't go before start of file
+
+    int num_chars_checked = 0;
+    
+    // We start scanning at starting_index - 1 so we don't immediately match 
+    // a newline that the cursor might currently be sitting on.
+    int result = rope_scan_from_index(E->root, 0, starting_index - 1, &num_chars_checked, E->screen_cols, -1);
+    
+    if (result >= 0) {
+        return result + 1; // +1 to place the cursor directly AFTER the previous newline
+    }
+    
+    // Fallback: clamp to 0 if we hit the beginning of the file before hitting the limit
+    int fallback = starting_index - E->screen_cols;
+    return (fallback < 0) ? 0 : fallback;
 }
 
 static int rope_count_leaves(const rope *node) {
@@ -267,20 +277,25 @@ static void rope_collect_leaves_recursive(rope *node, rope **leaves, int *index)
 
 // Rebalances rope
 rope *rope_rebalance(rope *root) {
-    int starting_capacity = 0;
-    rope **leaves = (rope**)malloc(sizeof(rope*) * starting_capacity);
+    if (!root) {
+        return NULL;
+    }
+
+    int num_leaves = 0;
+    
+    rope **leaves = rope_collect_leaves(root, &num_leaves);
+    
     if (!leaves) {
         return NULL;
     }
 
-    leaves = rope_collect_leaves(root, &starting_capacity);
-    if (!leaves) {
-        free(leaves);
-        return NULL;
-    }
+    debug_print("COLLECTED ALL LEAVES, num_leaves=%i\n", num_leaves);
+    
+    rope *new_root = rope_merge_leaves(leaves, 0, num_leaves);
 
-    debug_print("COLLECTED ALL LEAVES, cap=%i, num_leaves=%i\n", starting_capacity, starting_capacity);
-    return rope_merge_leaves(leaves, 0, starting_capacity);
+    free(leaves);
+
+    return new_root;
 }
 
 // Takes rope and returns a dynamically sized array of leaf pointers
@@ -336,15 +351,15 @@ char_buffer *rope_make_printable_string(editor_struct *E, rope *node, char_buffe
         while (cur_index < node->data.leaf.buf.length && *cur_Y < E->screen_rows) {
             char ch = node->data.leaf.buf.data[cur_index];
 
-            if (ch == '\n') {
-                appendCharBuf(retval, "\x1b[K\r\n~", 6);
+            if (ch == '\n' && cur_X != 0) {
+                append_char_buf(retval, "\x1b[K\r\n~", 6);
                 (*cur_Y)++;
                 *cur_X = 0; // save cur_X to know line length
             } else {
-                appendCharBuf(retval, &ch, 1);
+                append_char_buf(retval, &ch, 1);
                 (*cur_X)++;
-                if (*cur_X >= E->screen_cols-1) {
-                    appendCharBuf(retval, "\x1b[K\r\n~", 6);
+                if (*cur_X >= E->screen_cols-2) { // -2 to account for ~ and 1 to stop bleeding
+                    append_char_buf(retval, "\x1b[K\r\n~", 6);
                     (*cur_Y)++;
                     *cur_X = 0; // save cur_X to know line length
                 }
@@ -371,3 +386,4 @@ char_buffer *rope_make_printable_string(editor_struct *E, rope *node, char_buffe
     rope_make_printable_string(E, node->data.internal.right, retval, cur_index, cur_X, cur_Y);
     return retval;
 }
+

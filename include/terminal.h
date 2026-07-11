@@ -6,11 +6,11 @@
 
 void die(const char *s);
 
-void disableRawMode();
-void enableRawMode();
-void initTerminalVars(editor_struct *E);
-int getWindowSize(int *rows, int *cols);
+void disable_raw_mode();
+void enable_raw_mode();
+void init_terminal_vars(editor_struct *E);
+int get_window_size(int *rows, int *cols);
 
-int editorReadKey();
+int editor_read_key();
 
 #endif

@@ -14,10 +14,10 @@ enum EDITOR_KEYS {
 };
 
 typedef struct EDITOR_STRUCT {
-    int screen_cols, screen_rows;
-    int cursur_x, cursur_y;
-    int print_index;
-    rope *root;
+    int screen_cols, screen_rows;   // dimensions of the terminal window
+    int cursor_x, cursor_y;         // coordinates of cursor on screen, 1-indexed
+    int print_index, cursor_index;  // print_index keeps track of first printed char, cursor_index keeps track of the index of the char at cursor
+    rope *root;                     // holds the text
 }editor_struct;
 
 #endif

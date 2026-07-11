@@ -1,5 +1,6 @@
 #include "editor.h"
 #include "terminal.h"
+#include "debug.h"
 
 #include <stdio.h>
 #include <unistd.h>
@@ -9,6 +10,8 @@
 struct termios orig_termios;
 
 void die(const char *s) {
+    debug_print("Error: %s\n", s);
+
     write(STDOUT_FILENO, "\x1b[2J", 4);
     write(STDOUT_FILENO, "\x1b[H", 3);
 
@@ -16,13 +19,13 @@ void die(const char *s) {
     exit(1);
 }
 
-void disableRawMode() {
+void disable_raw_mode() {
     if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &orig_termios) == -1) die("tcsetattr");
 }
 
-void enableRawMode() {
+void enable_raw_mode() {
     if (tcgetattr(STDIN_FILENO, &orig_termios) == -1) die("tcgetattr");
-    atexit(disableRawMode);
+    atexit(disable_raw_mode);
 
     struct termios raw = orig_termios;
     raw.c_iflag &= ~(BRKINT | ICRNL | INPCK | ISTRIP | IXON);
@@ -35,7 +38,7 @@ void enableRawMode() {
     if (tcsetattr(STDIN_FILENO, TCSAFLUSH, &raw) == -1) die("tcsetattr");
 }
 
-int getWindowSize(int *rows, int *cols) {
+int get_window_size(int *rows, int *cols) {
     struct winsize ws;
     if (ioctl(STDOUT_FILENO, TIOCGWINSZ, &ws) == -1 || ws.ws_col == 0) {
         return -1;
@@ -46,14 +49,14 @@ int getWindowSize(int *rows, int *cols) {
     }
 }
 
-void initTerminalVars(editor_struct *E) {
-    E->cursur_x = 1;
-    E->cursur_y = 0;
+void init_terminal_vars(editor_struct *E) {
+    E->cursor_x = 1;
+    E->cursor_y = 0;
     
-    if (getWindowSize(&E->screen_rows, &E->screen_cols) == -1) die("getWindowSize");
+    if (get_window_size(&E->screen_rows, &E->screen_cols) == -1) die("get_window_size");
 }
 
-int editorReadKey() {
+int editor_read_key() {
     int nread; 
     char c;
     while ((nread = read(STDIN_FILENO, &c, 1)) != 1) {

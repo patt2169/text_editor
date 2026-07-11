@@ -3,8 +3,11 @@
 
 #include "rope.h"
 
+#define DEBUG_LEVEL 1
+
 void init_logging(void);
 void debug_print(const char *fmt, ...);
 void debug_print_rope(const rope *root, int depth);
+void debug_print_buffer_data(const rope *leaf, int depth);
 
 #endif

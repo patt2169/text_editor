@@ -33,15 +33,25 @@ void debug_print_rope(const rope *root, int depth) {
             root->data.leaf.buf.length,
             root->data.leaf.buf.newlines,
             root->data.leaf.buf.capacity);
+            if (DEBUG_LEVEL > 1) {
+                debug_print_buffer_data(root, depth);
+            }
         return;
     }
 
-    debug_print("%*sinternal weight=%d newlines=%d\n",
+    debug_print("%*sinternal weight=%d\n",
         depth * 2, "",
-        root->data.internal.left_weight,
-        root->data.internal.left_newlines);
+        root->data.internal.left_weight);
     debug_print_rope(root->data.internal.left, depth + 1);
     debug_print_rope(root->data.internal.right, depth + 1);
 }
+// Print the actual data in the leaf buffer as hexadecimal values for better visibility of non-printable characters
+void debug_print_buffer_data(const rope *leaf, int depth) {
+    debug_print("%*sdata: ", depth * 2, "");
+    for (int i = 0; i < leaf->data.leaf.buf.length; i++) {
+        debug_print("%02x ", (unsigned char)leaf->data.leaf.buf.data[i]);
+    }
+    debug_print("\n");
+}
 // tail -f editor_debug.log
-// debug_print("Cursor moved to x:%d y:%d\n", cursor_x, cursor_y);
+// gdb ./editor core.

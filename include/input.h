@@ -4,8 +4,8 @@
 #include <stdlib.h>
 #include "editor.h"
 
-void editorProcessKeypress(editor_struct *E);
-void processArrowKeys(editor_struct *E, int c);
-void processInput(editor_struct *E, int c);
+void editor_process_keypress(editor_struct *E);
+void process_arrow_keys(editor_struct *E, int c);
+void process_input(editor_struct *E, int c);
 
 #endif
