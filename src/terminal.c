@@ -54,6 +54,10 @@ void init_terminal_vars(editor_struct *E) {
     E->cursor_y = 0;
     
     if (get_window_size(&E->screen_rows, &E->screen_cols) == -1) die("get_window_size");
+    E->screen_cells = malloc(E->screen_rows * sizeof(screen_cell *));
+    for (int i = 0; i < E->screen_rows; i++) {
+        E->screen_cells[i] = malloc(E->screen_cols * sizeof(screen_cell));
+    }
 }
 
 int editor_read_key() {

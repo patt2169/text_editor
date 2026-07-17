@@ -2,6 +2,7 @@
 #include <stdio.h>
 
 #include "debug.h"
+#include "screen_cell.h"
 
 FILE *debug_log = NULL;
 
@@ -28,10 +29,9 @@ void debug_print_rope(const rope *root, int depth) {
     }
 
     if (root->kind == ROPE_KIND_LEAF) {
-        debug_print("%*sleaf len=%d newlines=%d capacity=%d\n",
+        debug_print("%*sleaf len=%d capacity=%d\n",
             depth * 2, "",
             root->data.leaf.buf.length,
-            root->data.leaf.buf.newlines,
             root->data.leaf.buf.capacity);
             if (DEBUG_LEVEL > 1) {
                 debug_print_buffer_data(root, depth);
@@ -52,6 +52,27 @@ void debug_print_buffer_data(const rope *leaf, int depth) {
         debug_print("%02x ", (unsigned char)leaf->data.leaf.buf.data[i]);
     }
     debug_print("\n");
+}
+
+void debug_print_screen_cells(screen_cell **cells, int rows, int cols) {
+    if (!cells) {
+        debug_print("Screen cells are NULL\n");
+        return;
+    }
+
+    for (int y = 0; y < rows; y++) {
+        debug_print("Row %d: ", y);
+        for (int x = 0; x < cols; x++) {
+            screen_cell cell = cells[y][x];
+            if(cell.character == '\n') {
+                debug_print("('\\n', %d) ", cell.rope_index);
+                break; // Stop printing after newline to avoid clutter
+            } else {
+                debug_print("('%c', %d) ", cell.character, cell.rope_index);
+            }
+        }
+        debug_print("\n");
+    }
 }
 // tail -f editor_debug.log
 // gdb ./editor core.

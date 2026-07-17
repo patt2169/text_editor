@@ -1,3 +1,3 @@
 Text editor project
 
-Credit: https://viewsourcecode.org/snaptoken/kilo/index.html
+Setup tutorial used: https://viewsourcecode.org/snaptoken/kilo/index.html

@@ -1,11 +1,13 @@
 #include <stdlib.h>
 #include <string.h>
+
 #include "rope.h"
 #include "editor.h"
 #include "debug.h"
 #include "terminal.h"
+#include "screen_cell.h"
 
-static int rope_length(const rope *r) {
+int rope_length(const rope *r) {
     if (!r) {
         return 0;
     }
@@ -28,12 +30,12 @@ rope *rope_new_internal(rope *left, rope *right) {
     if (!left || !right) {
         return NULL;
     }
-    debug_print("ALLOCATING NEW INTERNAL\n");
+
     rope *r = (rope*)malloc(sizeof(rope));
-    debug_print("FINISHED ALLOC\n");
     if (!r) {
         return NULL;
     }
+
     r->kind = ROPE_KIND_INTERNAL;
     r->data.internal.left = left;
     r->data.internal.right = right;
@@ -75,20 +77,14 @@ char_buffer rope_copy_slice(const char_buffer *buf, int start, int end) {
     memcpy(out.data, buf->data + start, len);
     out.length = len;
     out.capacity = buf->capacity; // Keep the same capacity as the original buffer
-    out.newlines = 0;
-
-    for (int i = 0; i < len; i++) {
-        if (out.data[i] == '\n') {
-            out.newlines++;
-        }
-    }
 
     return out;
 }
 
-// Insert char at index
+// Insert char at index, returns 1 on success, 0 on failure, -1 on backspace
 int rope_insert_char(rope *node, char c, int index) {
     if (!node || index < 0) {
+        debug_print("Invalid parameters to rope_insert_char: node=%p, index=%d\n", (void*)node, index);
         die("Invalid parameters to rope_insert_char");
         return 0;
     }
@@ -112,14 +108,20 @@ int rope_insert_char(rope *node, char c, int index) {
     char_buffer *buf = &node->data.leaf.buf;
     int len = buf->length;
 
+    if (c == BACKSPACE) {
+        if (index == 0) {
+            return 0; // Nothing to delete
+        }
+        memmove(buf->data + index - 1, buf->data + index, len - index);
+        buf->length = len - 1;
+        return -1;
+    }
+
     if (buf->capacity >= len + 1) {
         memmove(buf->data + 1 + index, buf->data + index, len-index);
         buf->data[index] = c;
 
         buf->length = len + 1;
-        if (c == '\n') {
-            buf->newlines++;
-        }
         return 1;
     }
 
@@ -161,7 +163,7 @@ static int rope_scan_from_index(rope *node, int abs_index, int local_index, int 
         char_buffer *buf = &node->data.leaf.buf;
         
         if (local_index < 0 || local_index >= buf->length) {
-            return -1;
+            return abs_index + (direction > 0 ? buf->length : -1); // Return the end or start of the buffer based on direction
         }
 
         // Handles both directions by adding direction
@@ -245,6 +247,9 @@ int rope_prev_newline(editor_struct *E, int starting_index) {
     
     // Fallback: clamp to 0 if we hit the beginning of the file before hitting the limit
     int fallback = starting_index - E->screen_cols;
+    if (fallback < 0) {
+        debug_print("Reached beginning of file while searching for previous newline, clamping to 0\n");
+    }
     return (fallback < 0) ? 0 : fallback;
 }
 
@@ -342,24 +347,22 @@ rope *rope_merge_leaves(rope **leaves, int start, int end) {
     return rope_new_internal(left, right);
 }
 // Builds printable string from rope
-char_buffer *rope_make_printable_string(editor_struct *E, rope *node, char_buffer *retval, int cur_index, int *cur_X, int *cur_Y) {
-    if (!E || !node || !retval || !cur_X || !cur_Y) {
-        return retval;
-    }
-
+char_buffer *rope_make_printable_string(editor_struct *E, rope *node, char_buffer *retval, screen_cell **screen_cells, int cur_index, int *cur_X, int *cur_Y) {
     if (node->kind == ROPE_KIND_LEAF) {
         while (cur_index < node->data.leaf.buf.length && *cur_Y < E->screen_rows) {
             char ch = node->data.leaf.buf.data[cur_index];
+            screen_cells[*cur_Y][*cur_X].character = ch;
+            screen_cells[*cur_Y][*cur_X].rope_index = cur_index;
 
             if (ch == '\n' && cur_X != 0) {
-                append_char_buf(retval, "\x1b[K\r\n~", 6);
+                char_buf_append(retval, "\x1b[K\r\n~", 6);
                 (*cur_Y)++;
                 *cur_X = 0; // save cur_X to know line length
             } else {
-                append_char_buf(retval, &ch, 1);
+                char_buf_append(retval, &ch, 1);
                 (*cur_X)++;
                 if (*cur_X >= E->screen_cols-2) { // -2 to account for ~ and 1 to stop bleeding
-                    append_char_buf(retval, "\x1b[K\r\n~", 6);
+                    char_buf_append(retval, "\x1b[K\r\n~", 6);
                     (*cur_Y)++;
                     *cur_X = 0; // save cur_X to know line length
                 }
@@ -373,7 +376,7 @@ char_buffer *rope_make_printable_string(editor_struct *E, rope *node, char_buffe
 
     int left_weight = node->data.internal.left_weight;
     if (cur_index <= left_weight) {
-        rope_make_printable_string(E, node->data.internal.left, retval, cur_index, cur_X, cur_Y);
+        rope_make_printable_string(E, node->data.internal.left, retval, screen_cells, cur_index, cur_X, cur_Y);
         if (*cur_Y >= E->screen_rows) {
             return retval;
         }
@@ -383,7 +386,7 @@ char_buffer *rope_make_printable_string(editor_struct *E, rope *node, char_buffe
         cur_index -= left_weight; // starting point is somewhere in right tree
     }
 
-    rope_make_printable_string(E, node->data.internal.right, retval, cur_index, cur_X, cur_Y);
+    rope_make_printable_string(E, node->data.internal.right, retval, screen_cells, cur_index, cur_X, cur_Y);
     return retval;
 }
 

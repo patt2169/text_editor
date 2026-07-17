@@ -2,6 +2,7 @@
 #define ROPE_H
 
 #include "char_buffer.h"
+#include "screen_cell.h"
 
 typedef struct EDITOR_STRUCT editor_struct;
 
@@ -24,11 +25,13 @@ typedef struct rope {
     } data;
 } rope;
 
+int rope_length(const rope *r);
+
 rope *rope_new_leaf(char_buffer buf);
 rope *rope_new_internal(rope *left, rope *right);
 void rope_free(rope *r);
 
-char_buffer *rope_make_printable_string(editor_struct *E, rope *node, char_buffer *retval, int cur_index, int *cur_X, int *cur_Y);
+char_buffer *rope_make_printable_string(editor_struct *E, rope *node, char_buffer *retval, screen_cell **screen_cells, int cur_index, int *cur_X, int *cur_Y);
 
 int rope_next_newline(editor_struct *E, int starting_index);
 int rope_prev_newline(editor_struct *E, int starting_index);

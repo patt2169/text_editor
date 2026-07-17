@@ -8,9 +8,10 @@
 #include "debug.h"
 
 void init_text_struct(editor_struct *E, char *data, int len) {
-    rope** leaves = (rope**)malloc(sizeof(rope*) * 3);
+    rope** leaves = (rope**)malloc(sizeof(rope*) * 1);
+    E->file_length = 0;
 
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 1; i++) {
         leaves[i] = (rope*)malloc(sizeof(rope));
         if (!leaves[i]) {
             return;
@@ -24,18 +25,13 @@ void init_text_struct(editor_struct *E, char *data, int len) {
         }
 
         leaves[i]->data.leaf.buf.length = len;
+        E->file_length += len;
         leaves[i]->data.leaf.buf.capacity = E->screen_cols;
-        leaves[i]->data.leaf.buf.newlines = 0;
 
         memcpy(leaves[i]->data.leaf.buf.data, data, len);
-        for (int j = 0; j < len; j++) {
-            if (leaves[i]->data.leaf.buf.data[j] == '\n') {
-                leaves[i]->data.leaf.buf.newlines++;
-            }
-        }
     }
 
-    E->root = rope_merge_leaves(leaves, 0, 3);
+    E->root = rope_merge_leaves(leaves, 0, 1);
     E->print_index = 0;
     debug_print_rope(E->root, 0);
 }

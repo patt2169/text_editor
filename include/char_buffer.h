@@ -4,12 +4,11 @@
 typedef struct CHAR_BUFFER {
     char* data;
     int length;
-    int newlines;
     int capacity;
 }char_buffer;
 
-int append_char_buf(char_buffer *buf_struct, char *s, int len);
-int insert_char_buf(char_buffer *buf_struct, int index, char *s, int len);
+int char_buf_append(char_buffer *buf_struct, char *s, int len);
+int char_buf_insert(char_buffer *buf_struct, int index, char *s, int len);
 
 void free_buf(char_buffer *buf_struct);
 
