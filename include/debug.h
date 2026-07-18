@@ -3,7 +3,7 @@
 
 #include "rope.h"
 
-#define DEBUG_LEVEL 2 // 0 = no debug, 1 = basic debug, 2 = verbose debug
+#define DEBUG_LEVEL 1 // 0 = no debug, 1 = basic debug, 2 = verbose debug
 
 void init_logging(void);
 void debug_print(const char *fmt, ...);

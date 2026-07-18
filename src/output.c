@@ -15,15 +15,22 @@ void editor_draw_rows(editor_struct *E, char_buffer *buf)
     int cur_x = 0;
     int cur_y = 0;
 
-    char_buf_append(buf, "~", 1);
-    rope_make_printable_string(E, E->root, buf, E->screen_cells, cur_index, &cur_x, &cur_y);
-
-    for (int i = cur_y; i < E->screen_rows - 1; i++)
+    rope_update_screen_cells(E, E->root, E->screen_cells, cur_index, &cur_index, &cur_x, &cur_y);
+    for (int i = 0; i < E->screen_rows-1; i++)
     {
-        char_buf_append(buf, "\x1b[K\r\n~", 6);
+        char_buf_append(buf, "~", 1);
+        for (int j = 0; j < E->screen_cols-1; j++)
+        {
+            char ch = E->screen_cells[i][j].character;
+            int index = E->screen_cells[i][j].rope_index;
+            if (ch == '\n') {
+                break;
+            } else {
+                char_buf_append(buf, &ch, 1);
+            }
+        }
+        char_buf_append(buf, "\x1b[K\r\n", 5);
     }
-
-    char_buf_append(buf, "\x1b[K", 3); // No \n to keep from scrolling down
 }
 
 void editor_refresh_screen(editor_struct *E)

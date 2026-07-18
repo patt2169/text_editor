@@ -26,7 +26,7 @@ void init_text_struct(editor_struct *E, char *data, int len) {
 
         leaves[i]->data.leaf.buf.length = len;
         E->file_length += len;
-        leaves[i]->data.leaf.buf.capacity = E->screen_cols;
+        leaves[i]->data.leaf.buf.capacity = 4;
 
         memcpy(leaves[i]->data.leaf.buf.data, data, len);
     }
@@ -42,7 +42,7 @@ int main() {
     editor_struct *E = (editor_struct*)malloc(sizeof(editor_struct));
     enable_raw_mode();
     init_terminal_vars(E);
-    init_text_struct(E, "TESTING1 ----- newline\nTESTING2 ----- this is a word, newline\n", sizeof("TESTING1 ----- newline\nTESTING2 ----- this is a word, newline\n") -1); // -1 to get rid of null terminator
+    init_text_struct(E, "new\n", sizeof("new\n") - 1); // -1 to get rid of null terminator
 
     while(1) {
         editor_refresh_screen(E);

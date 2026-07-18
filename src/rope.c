@@ -76,7 +76,11 @@ char_buffer rope_copy_slice(const char_buffer *buf, int start, int end) {
 
     memcpy(out.data, buf->data + start, len);
     out.length = len;
-    out.capacity = buf->capacity; // Keep the same capacity as the original buffer
+    int new_cap = 2;
+    while (new_cap < len) {
+        new_cap *= 2;
+    }
+    out.capacity = new_cap; // Set the capacity to the next power of 2
 
     return out;
 }
@@ -110,18 +114,15 @@ int rope_insert_char(rope *node, char c, int index) {
 
     if (c == BACKSPACE) {
         if (index == 0) {
-            return 0; // Nothing to delete
+            return 0; // Nothing to delete // NEED TO FIX, SHOULD BE ABLE TO DELETE PREVIOUS LEAF
         }
         memmove(buf->data + index - 1, buf->data + index, len - index);
         buf->length = len - 1;
         return -1;
     }
 
-    if (buf->capacity >= len + 1) {
-        memmove(buf->data + 1 + index, buf->data + index, len-index);
-        buf->data[index] = c;
-
-        buf->length = len + 1;
+    if (LEAF_MAX_CAPACITY >= len + 1) {
+        char_buf_insert(buf, index, &c, 1); // Update the buffer with the new character
         return 1;
     }
 
@@ -133,9 +134,14 @@ int rope_insert_char(rope *node, char c, int index) {
     node->kind = ROPE_KIND_INTERNAL;
     node->data.internal.left = rope_new_leaf(left_buf);
     node->data.internal.right = rope_new_leaf(right_buf);
-
-    if (!rope_insert_char(node->data.internal.left, c, index)) {
-        return 0;
+    if (index < split) {
+        if (!rope_insert_char(node->data.internal.left, c, index)) {
+            return 0;
+        }
+    } else {
+        if (!rope_insert_char(node->data.internal.right, c, index - split)) {
+            return 0;
+        }
     }
 
     node->data.internal.left_weight = rope_length(node->data.internal.left);
@@ -347,38 +353,37 @@ rope *rope_merge_leaves(rope **leaves, int start, int end) {
     return rope_new_internal(left, right);
 }
 // Builds printable string from rope
-char_buffer *rope_make_printable_string(editor_struct *E, rope *node, char_buffer *retval, screen_cell **screen_cells, int cur_index, int *cur_X, int *cur_Y) {
+int rope_update_screen_cells(editor_struct *E, rope *node, screen_cell **screen_cells, int cur_index, int *abs_index, int *cur_X, int *cur_Y) {
     if (node->kind == ROPE_KIND_LEAF) {
         while (cur_index < node->data.leaf.buf.length && *cur_Y < E->screen_rows) {
             char ch = node->data.leaf.buf.data[cur_index];
             screen_cells[*cur_Y][*cur_X].character = ch;
-            screen_cells[*cur_Y][*cur_X].rope_index = cur_index;
+            screen_cells[*cur_Y][*cur_X].rope_index = *abs_index;
+            (*abs_index)++;
 
             if (ch == '\n' && cur_X != 0) {
-                char_buf_append(retval, "\x1b[K\r\n~", 6);
                 (*cur_Y)++;
                 *cur_X = 0; // save cur_X to know line length
             } else {
-                char_buf_append(retval, &ch, 1);
                 (*cur_X)++;
                 if (*cur_X >= E->screen_cols-2) { // -2 to account for ~ and 1 to stop bleeding
-                    char_buf_append(retval, "\x1b[K\r\n~", 6);
+                    screen_cells[*cur_Y][*cur_X+1].character = '\n'; // ensure each line ends with newline
+                    screen_cells[*cur_Y][*cur_X+1].rope_index = -1;
+
                     (*cur_Y)++;
                     *cur_X = 0; // save cur_X to know line length
                 }
             }
-
             cur_index++;
         }
-
-        return retval;
+        return 1;
     }
 
     int left_weight = node->data.internal.left_weight;
     if (cur_index <= left_weight) {
-        rope_make_printable_string(E, node->data.internal.left, retval, screen_cells, cur_index, cur_X, cur_Y);
+        rope_update_screen_cells(E, node->data.internal.left, screen_cells, cur_index, abs_index, cur_X, cur_Y);
         if (*cur_Y >= E->screen_rows) {
-            return retval;
+            return 1;
         }
         cur_index = 0; // can print more so print first char in right child
     }
@@ -386,7 +391,7 @@ char_buffer *rope_make_printable_string(editor_struct *E, rope *node, char_buffe
         cur_index -= left_weight; // starting point is somewhere in right tree
     }
 
-    rope_make_printable_string(E, node->data.internal.right, retval, screen_cells, cur_index, cur_X, cur_Y);
-    return retval;
+    rope_update_screen_cells(E, node->data.internal.right, screen_cells, cur_index, abs_index, cur_X, cur_Y);
+    return 1;
 }
 

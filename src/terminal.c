@@ -57,6 +57,10 @@ void init_terminal_vars(editor_struct *E) {
     E->screen_cells = malloc(E->screen_rows * sizeof(screen_cell *));
     for (int i = 0; i < E->screen_rows; i++) {
         E->screen_cells[i] = malloc(E->screen_cols * sizeof(screen_cell));
+        for (int j = 0; j < E->screen_cols; j++) {
+            E->screen_cells[i][j].character = '\n';
+            E->screen_cells[i][j].rope_index = -1;
+        }
     }
 }
 

@@ -1,4 +1,7 @@
 #include "char_buffer.h"
+#include "rope.h"
+#include "terminal.h"
+#include "debug.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -25,12 +28,23 @@ int char_buf_append(char_buffer *buf_struct, char *s, int len) {
 int char_buf_insert(char_buffer *buf_struct, int index, char *s, int len) {
     int new_length = buf_struct->length + len;
     assert(index >= 0 && index <= buf_struct->length);
-    assert(new_length <= buf_struct->capacity);
 
-    if (len > 0) {
-        memmove(&buf_struct->data[index + len], &buf_struct->data[index], buf_struct->length - index);
-        memcpy(&buf_struct->data[index], s, len);
+    if (new_length > buf_struct->capacity) {
+        while (new_length > buf_struct->capacity) {
+            buf_struct->capacity *= LEAF_EXPANSION_FACTOR; // FROM ROPE.H
+        }
+
+        char *new_data = realloc(buf_struct->data, buf_struct->capacity);
+
+        if (!new_data) {
+            die("Memory allocation failed in char_buf_insert");
+            return -1; // Allocation failed
+        }
+        buf_struct->data = new_data;
     }
+
+    memmove(&buf_struct->data[index + len], &buf_struct->data[index], buf_struct->length - index);
+    memcpy(&buf_struct->data[index], s, len);
 
     buf_struct->length = new_length;
     return new_length;

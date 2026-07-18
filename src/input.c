@@ -28,14 +28,20 @@ void editor_process_keypress(editor_struct *E) {
             E->root = rope_rebalance(E->root);
             break;
         }
+        case CTRL_KEY('d'): {
+            debug_print_screen_cells(E->screen_cells, E->screen_rows, E->screen_cols);
+            break;
+        }
+        case CTRL_KEY('f'): {
+            debug_print_rope(E->root, 0);
+            break;
+        }
         case CTRL_KEY('s'): {
             E->print_index = rope_next_newline(E, E->print_index);
-            debug_print("print index is now %i\n", E->print_index);
             break;
         }
         case CTRL_KEY('w'): {
             E->print_index = rope_prev_newline(E, E->print_index);
-            debug_print("print index is now %i\n", E->print_index);
             break;
         }
         case '\r':
@@ -50,8 +56,7 @@ void editor_process_keypress(editor_struct *E) {
             break;
         default:
             process_input(E, c);
-            E->cursor_x++;
-            E->cursor_index++;
+            increment_cursor(E);
             break;
     }
 }
@@ -61,17 +66,13 @@ void process_input(editor_struct *E, int c) {
     if (retval != 0) {
         if (retval != -1 && retval != 1) {
             debug_print("Unexpected return value from rope_insert_char: %d\n", retval);
+            die("Unexpected return value from rope_insert_char");
         }
         E->file_length += retval; // Adjust file length based on insertion or deletion
     }
     else {
         debug_print("Failed to insert char '%c' at index %d\n", c, E->cursor_index);
-        //die("Failed to insert char");
-    }
-    
-    if (DEBUG_LEVEL > 0) {
-        debug_print("Inserting char '%c' at index %d\n", c, E->cursor_index);
-        debug_print_rope(E->root, 0);
+        die("Failed to insert char");
     }
 }
 
@@ -95,9 +96,12 @@ void process_arrow_keys(editor_struct *E, int c) {
             break;
         }
         case ARROW_DOWN: {
+            //move_cursor_down(E);
+            //break;
+
             E->cursor_index = rope_next_newline(E, E->cursor_index); // start of line below
             int end_of_line = rope_next_newline(E, E->cursor_index) - 1;
-            debug_print("end_of_line=%i, cursor_index=%i\n", end_of_line, E->cursor_index);
+
             if (E->cursor_x <= end_of_line - E->cursor_index) {
                 E->cursor_index += E->cursor_x - 1;
             } else {
@@ -108,10 +112,22 @@ void process_arrow_keys(editor_struct *E, int c) {
             break;
         }
         case ARROW_RIGHT: {
-            debug_print("ARROW_RIGHT: cursor_index=%i, file_length=%i\n", E->cursor_index, E->file_length);
             increment_cursor(E);
             break;
         }
+    }
+}
+
+int move_cursor_down(editor_struct *E) {
+    screen_cell *current_cell = &E->screen_cells[E->cursor_y + 1][E->cursor_x - 1]; // +1 to check line bellow, -1 because cursor_x is 1-indexed
+    
+    while (current_cell->rope_index == -1) {
+        E->cursor_x--;
+        if (E->cursor_x < 1) {
+            E->cursor_x = 1; // Prevent going out of bounds
+            break;
+        }
+        current_cell = &E->screen_cells[E->cursor_y + 1][E->cursor_x - 1];
     }
 }
 
@@ -130,9 +146,15 @@ int decrement_cursor(editor_struct *E) {
     return 0;
 }
 int increment_cursor(editor_struct *E) {
-    if (E->cursor_index < E->file_length) {
+    if (E->cursor_index + 1 < E->file_length) {
         if (E->cursor_x < E->screen_cols-2) { // Need to implement checking for '\n'
-            E->cursor_x++;
+            if (E->screen_cells[E->cursor_y][E->cursor_x-1].character == '\n') { // -1 quz cursor_x is 1-indexed
+                E->cursor_x = 1; // Move to the start of the next line
+                E->cursor_y++;
+            }
+            else {
+                E->cursor_x++;
+            }
         } else {
             E->cursor_y++;
             E->cursor_x = 1; // Move to the start of the next line
