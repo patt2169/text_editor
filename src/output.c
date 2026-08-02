@@ -1,6 +1,7 @@
 #include "editor.h"
 #include "output.h"
 #include "char_buffer.h"
+#include "debug.h"
 
 #include <stdio.h>
 #include <unistd.h>
@@ -25,7 +26,11 @@ void editor_draw_rows(editor_struct *E, char_buffer *buf)
             int index = E->screen_cells[i][j].rope_index;
             if (ch == '\n') {
                 break;
-            } else {
+            }
+            else if (ch == '\0') {
+                char_buf_append(buf, " ", 1);
+            }
+            else {
                 char_buf_append(buf, &ch, 1);
             }
         }
@@ -46,7 +51,11 @@ void editor_refresh_screen(editor_struct *E)
     editor_draw_rows(E, &buf);
 
     char str[32];
-    snprintf(str, sizeof(str), "\x1b[%d;%dH", E->cursor_y + 1, E->cursor_x + 1); // +1 to convert to 1-indexed
+    if (E->screen_cells[E->cursor_y][E->cursor_x].rope_index != E->cursor_index && E->screen_cells[E->cursor_y+1][0].rope_index != E->cursor_index) {
+        debug_print("----------- WARNING -----------\n");
+        debug_print("Cursor index in screen_cells (%d) at (%d, %d) does not match rope cursor index (%d) \n", E->screen_cells[E->cursor_y][E->cursor_x].rope_index, E->cursor_x, E->cursor_y, E->cursor_index);
+    }
+    snprintf(str, sizeof(str), "\x1b[%d;%dH", E->cursor_y + 1, E->cursor_x + 1 + 1); // +1 to convert to 1-indexed, +1 to x to skip ~
     char_buf_append(&buf, str, strlen(str));                                     // move cursor
 
     char_buf_append(&buf, "\x1b[?25h", 6); // make cursor visible again

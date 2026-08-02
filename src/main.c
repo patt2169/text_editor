@@ -7,14 +7,25 @@
 #include "output.h"
 #include "debug.h"
 
-void init_text_struct(editor_struct *E, char *data, int len) {
-    rope** leaves = (rope**)malloc(sizeof(rope*) * 1);
+#define MAX_LEAF_SIZE 16
+void init_text_struct(editor_struct *E, char *data) {
+    int len = strlen(data) + 1; // +1 for \0
+    int leaf_size = MAX_LEAF_SIZE;
+    int num_leaves = (len + leaf_size - 1) / leaf_size;
+
+    rope** leaves = (rope**)malloc(sizeof(rope*) * num_leaves);
     E->file_length = 0;
 
-    for (int i = 0; i < 1; i++) {
+    for (int i = 0; i < num_leaves; i++) {
         leaves[i] = (rope*)malloc(sizeof(rope));
         if (!leaves[i]) {
             return;
+        }
+
+        if(i == num_leaves - 1) {
+            leaf_size = len - i * MAX_LEAF_SIZE; // Adjust length for the last leaf
+        } else {
+            leaf_size = MAX_LEAF_SIZE;
         }
 
         leaves[i]->kind = ROPE_KIND_LEAF;
@@ -24,14 +35,14 @@ void init_text_struct(editor_struct *E, char *data, int len) {
             return;
         }
 
-        leaves[i]->data.leaf.buf.length = len;
-        E->file_length += len;
+        leaves[i]->data.leaf.buf.length = leaf_size;
+        E->file_length += leaf_size;
         leaves[i]->data.leaf.buf.capacity = 4;
 
-        memcpy(leaves[i]->data.leaf.buf.data, data, len);
+        memcpy(leaves[i]->data.leaf.buf.data, data + i * MAX_LEAF_SIZE, leaf_size);
     }
 
-    E->root = rope_merge_leaves(leaves, 0, 1);
+    E->root = rope_merge_leaves(leaves, 0, num_leaves);
     E->print_index = 0;
     debug_print_rope(E->root, 0);
 }
@@ -42,11 +53,15 @@ int main() {
     editor_struct *E = (editor_struct*)malloc(sizeof(editor_struct));
     enable_raw_mode();
     init_terminal_vars(E);
-    init_text_struct(E, "new\n", sizeof("new\n") - 1); // -1 to get rid of null terminator
+    init_text_struct(E, "This is a test string for the rope data structure. It will be split into multiple leaves based on the maximum leaf size defined in the code.\nnewline\nAnother line of text to test the rope structure.\nEnd of test string.");
+    E->halted = 0;
 
-    while(1) {
+    while(E->halted == 0) {
         editor_refresh_screen(E);
         editor_process_keypress(E);
     }
+    debug_print("Editor halted, exiting...\n");
+    debug_print("Final cursor position: (%d, %d), index: %d\n", E->cursor_x, E->cursor_y, E->cursor_index);
+    die("Dying...");
     return 0;
 }

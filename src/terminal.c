@@ -50,7 +50,7 @@ int get_window_size(int *rows, int *cols) {
 }
 
 void init_terminal_vars(editor_struct *E) {
-    E->cursor_x = 1;
+    E->cursor_x = 0;
     E->cursor_y = 0;
     
     if (get_window_size(&E->screen_rows, &E->screen_cols) == -1) die("get_window_size");
@@ -59,7 +59,7 @@ void init_terminal_vars(editor_struct *E) {
         E->screen_cells[i] = malloc(E->screen_cols * sizeof(screen_cell));
         for (int j = 0; j < E->screen_cols; j++) {
             E->screen_cells[i][j].character = '\n';
-            E->screen_cells[i][j].rope_index = -1;
+            E->screen_cells[i][j].rope_index = ROPE_EMPTY_INDEX;
         }
     }
 }

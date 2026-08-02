@@ -22,28 +22,28 @@ void debug_print(const char *fmt, ...) {
     fflush(debug_log);
 }
 
-void debug_print_rope(const rope *root, int depth) {
-    if (!root) {
+void debug_print_rope(const rope *node, int depth) {
+    if (!node) {
         debug_print("%*snull\n", depth * 2, "");
         return;
     }
 
-    if (root->kind == ROPE_KIND_LEAF) {
+    if (node->kind == ROPE_KIND_LEAF) {
         debug_print("%*sleaf len=%d capacity=%d\n",
             depth * 2, "",
-            root->data.leaf.buf.length,
-            root->data.leaf.buf.capacity);
+            node->data.leaf.buf.length,
+            node->data.leaf.buf.capacity);
             if (DEBUG_LEVEL > 1) {
-                debug_print_buffer_data(root, depth);
+                debug_print_buffer_data(node, depth);
             }
         return;
     }
 
     debug_print("%*sinternal weight=%d\n",
         depth * 2, "",
-        root->data.internal.left_weight);
-    debug_print_rope(root->data.internal.left, depth + 1);
-    debug_print_rope(root->data.internal.right, depth + 1);
+        node->data.internal.left_weight);
+    debug_print_rope(node->data.internal.left, depth + 1);
+    debug_print_rope(node->data.internal.right, depth + 1);
 }
 // Print the actual data in the leaf buffer as hexadecimal values for better visibility of non-printable characters
 void debug_print_buffer_data(const rope *leaf, int depth) {
@@ -64,11 +64,12 @@ void debug_print_screen_cells(screen_cell **cells, int rows, int cols) {
         debug_print("Row %d: ", y);
         for (int x = 0; x < cols; x++) {
             screen_cell cell = cells[y][x];
-            if(cell.character == '\n') {
-                debug_print("('\\n', %d) ", cell.rope_index);
-                break; // Stop printing after newline to avoid clutter
-            } else {
-                debug_print("('%c', %d) ", cell.character, cell.rope_index);
+            if (cell.rope_index != ROPE_EMPTY_INDEX) {
+                if(cell.character == '\n') {
+                    debug_print("('\\n', %d) ", cell.rope_index);
+                } else {
+                    debug_print("('%c', %d) ", cell.character, cell.rope_index);
+                }
             }
         }
         debug_print("\n");

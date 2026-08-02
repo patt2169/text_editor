@@ -16,9 +16,10 @@ enum EDITOR_KEYS {
 
 typedef struct EDITOR_STRUCT {
     int screen_cols, screen_rows;   // dimensions of the terminal window
-    int cursor_x, cursor_y;         // coordinates of cursor on screen, 1-indexed
+    int cursor_x, cursor_y;         // coordinates of cursor on screen,
     int print_index, cursor_index;  // print_index keeps track of first printed char, cursor_index keeps track of the index of the char at cursor
     int file_length;                // length of the file in characters
+    int halted;                     // indicates if the editor is halted (e.g., after an error)
     rope *root;                     // holds the text
     screen_cell **screen_cells;     // 2D array of screen cells for rendering
 }editor_struct;

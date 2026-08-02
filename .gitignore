@@ -1,0 +1,5 @@
+editor
+.github/instructions/clarify-design-choices.instructions.md
+
+obj/
+editor_debug.log

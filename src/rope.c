@@ -113,10 +113,7 @@ int rope_insert_char(rope *node, char c, int index) {
     int len = buf->length;
 
     if (c == BACKSPACE) {
-        if (index == 0) {
-            return 0; // Nothing to delete // NEED TO FIX, SHOULD BE ABLE TO DELETE PREVIOUS LEAF
-        }
-        memmove(buf->data + index - 1, buf->data + index, len - index);
+        memmove(buf->data + index, buf->data + index + 1, len - index);
         buf->length = len - 1;
         return -1;
     }
@@ -146,117 +143,6 @@ int rope_insert_char(rope *node, char c, int index) {
 
     node->data.internal.left_weight = rope_length(node->data.internal.left);
     return 1;
-}
-
-/**
- * Recursively scans through a rope structure to find the next/previous newline character.
- * 
- * Parameters:
- *   node              - Current rope node being examined
- *   abs_index         - Absolute position in the entire rope of the start of this node
- *   local_index       - Relative position within the current node to begin scanning from
- *   num_chars_checked - Pointer to counter tracking total characters examined
- *   limit             - Maximum number of characters to scan before giving up
- *   direction         - 1 for forward (down), -1 for backward (up)
- */
-static int rope_scan_from_index(rope *node, int abs_index, int local_index, int *num_chars_checked, int limit, int direction) {
-    if (!node || !num_chars_checked || limit < 0) {
-        return -1;
-    }
-
-    // --- LEAF NODE ---
-    if (node->kind == ROPE_KIND_LEAF) {
-        char_buffer *buf = &node->data.leaf.buf;
-        
-        if (local_index < 0 || local_index >= buf->length) {
-            return abs_index + (direction > 0 ? buf->length : -1); // Return the end or start of the buffer based on direction
-        }
-
-        // Handles both directions by adding direction
-        for (int i = local_index; i >= 0 && i < buf->length; i += direction) {
-            (*num_chars_checked)++;
-            if (*num_chars_checked > limit) {
-                return -2; // Limit exceeded
-            }
-
-            if (buf->data[i] == '\n') {
-                return abs_index + i;
-            }
-        }
-
-        return -1;
-    }
-
-    // --- INTERNAL NODE ---
-    int left_weight = node->data.internal.left_weight;
-
-    if (direction > 0) {
-        // FORWARD: Check Left subtree first, then Right subtree
-        if (local_index < left_weight) {
-            int found = rope_scan_from_index(node->data.internal.left, abs_index, local_index, 
-                                             num_chars_checked, limit, direction);
-            if (found != -1) return found;
-            
-            // Not in left, roll over to the START (index 0) of the right subtree
-            return rope_scan_from_index(node->data.internal.right, abs_index + left_weight, 0, 
-                                        num_chars_checked, limit, direction);
-        }
-        
-        // Start point is in the right subtree
-        return rope_scan_from_index(node->data.internal.right, abs_index + left_weight, 
-                                    local_index - left_weight, num_chars_checked, limit, direction);
-                                    
-    } else {
-        // BACKWARD: Check Right subtree first, then Left subtree
-        if (local_index >= left_weight) {
-            int found = rope_scan_from_index(node->data.internal.right, abs_index + left_weight, 
-                                             local_index - left_weight, num_chars_checked, limit, direction);
-            if (found != -1) return found;
-            
-            // Not in right, roll over to the END (index left_weight - 1) of the left subtree
-            return rope_scan_from_index(node->data.internal.left, abs_index, left_weight - 1, 
-                                        num_chars_checked, limit, direction);
-        }
-        
-        // Start point is in the left subtree
-        return rope_scan_from_index(node->data.internal.left, abs_index, local_index, 
-                                    num_chars_checked, limit, direction);
-    }
-}
-
-// Returns index of next newline character or starting_index + screen_cols
-int rope_next_newline(editor_struct *E, int starting_index) {
-    if (!E || starting_index < 0) return -1;
-
-    int num_chars_checked = 0;
-    int result = rope_scan_from_index(E->root, 0, starting_index, &num_chars_checked, E->screen_cols, 1);
-    
-    if (result >= 0) {
-        return result + 1; // +1 to skip the newline char itself
-    }
-    return starting_index + E->screen_cols;
-}
-
-// Returns index of previous newline character or starting_index - screen_cols
-int rope_prev_newline(editor_struct *E, int starting_index) {
-    if (!E || starting_index <= 0) return 0; // Don't go before start of file
-
-    int num_chars_checked = 0;
-    
-    // We start scanning at starting_index - 1 so we don't immediately match 
-    // a newline that the cursor might currently be sitting on.
-    int result = rope_scan_from_index(E->root, 0, starting_index - 1, &num_chars_checked, E->screen_cols, -1);
-    
-    if (result >= 0) {
-        return result + 1; // +1 to place the cursor directly AFTER the previous newline
-    }
-    
-    // Fallback: clamp to 0 if we hit the beginning of the file before hitting the limit
-    int fallback = starting_index - E->screen_cols;
-    if (fallback < 0) {
-        debug_print("Reached beginning of file while searching for previous newline, clamping to 0\n");
-    }
-    return (fallback < 0) ? 0 : fallback;
 }
 
 static int rope_count_leaves(const rope *node) {
@@ -361,20 +247,34 @@ int rope_update_screen_cells(editor_struct *E, rope *node, screen_cell **screen_
             screen_cells[*cur_Y][*cur_X].rope_index = *abs_index;
             (*abs_index)++;
 
-            if (ch == '\n' && cur_X != 0) {
+            if (ch == '\n') {
+                for (int i = *cur_X+1; i < E->screen_cols-1; i++) {
+                    screen_cells[*cur_Y][i].character = '\n';
+                    screen_cells[*cur_Y][i].rope_index = ROPE_EMPTY_INDEX;
+                }
                 (*cur_Y)++;
                 *cur_X = 0; // save cur_X to know line length
             } else {
                 (*cur_X)++;
                 if (*cur_X >= E->screen_cols-2) { // -2 to account for ~ and 1 to stop bleeding
                     screen_cells[*cur_Y][*cur_X+1].character = '\n'; // ensure each line ends with newline
-                    screen_cells[*cur_Y][*cur_X+1].rope_index = -1;
+                    screen_cells[*cur_Y][*cur_X+1].rope_index = SCREEN_CELL_END_OF_LINE_INDEX;
 
                     (*cur_Y)++;
                     *cur_X = 0; // save cur_X to know line length
                 }
             }
             cur_index++;
+        }
+        if (*abs_index >= E->file_length) {
+            while (*cur_Y < E->screen_rows) {
+                for (int i = *cur_X; i < E->screen_cols-1; i++) {
+                    screen_cells[*cur_Y][i].character = '\n';
+                    screen_cells[*cur_Y][i].rope_index = ROPE_EMPTY_INDEX;
+                }
+                (*cur_Y)++;
+                *cur_X = 0;
+            }
         }
         return 1;
     }
